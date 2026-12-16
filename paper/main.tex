@@ -1,0 +1,197 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,amsmath,booktabs,graphicx,float,xcolor}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[hidelinks]{hyperref}
+\setlength{\emergencystretch}{3em}
+\graphicspath{{../figures/}}
+% repository link
+\newcommand{\repourl}{\url{https://github.com/elshoura22/sms-spam-class-weighting}}
+
+\title{A Reproducible Evaluation of Class Imbalance Handling in SMS Spam Detection Using Machine Learning}
+\author{Student Research Paper}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Spam is the minority class in SMS filtering data, so a classifier can reach high accuracy while missing many spam messages. This study asks how two common remedies, balanced class weighting and the Synthetic Minority Over-sampling Technique (SMOTE), affect Logistic Regression (LR) and a linear Support Vector Machine (SVM) trained on TF-IDF features. Six configurations are compared on 5,169 unique messages using $5\times5$ repeated stratified cross-validation, with all fitting and resampling restricted to training folds. Balanced weighting raises mean spam recall from 74.98\% to 93.38\% for LR and from 89.92\% to 92.13\% for SVM; both gains are significant under a corrected resampled $t$-test with Holm adjustment. The spam F1-score improves significantly for LR (85.21\% to 91.74\%) but not for SVM (93.73\% to 94.07\%). SMOTE gives similar results, and no significant difference between SMOTE and class weighting was detected. Both remedies trade missed spam for additional false alarms, and Average Precision changes very little. The benefit of imbalance handling therefore depends mainly on the classifier and on the relative cost of the two error types.
+\end{abstract}
+\noindent\textbf{Keywords:} SMS spam detection, class imbalance, class weighting, SMOTE, logistic regression, linear SVM, TF-IDF, cross-validation.
+
+\section{Introduction}
+SMS spam consists of unsolicited text messages sent for advertising, fraud or other unwanted purposes. Automatic filtering is usually treated as binary text classification. Because legitimate (ham) messages greatly outnumber spam, accuracy alone can hide poor detection of the minority class, so spam precision, recall and F1-score must also be reported.
+
+The research question is: \emph{how do balanced class weighting and SMOTE affect spam detection performance and error patterns of LR and linear SVM under one shared evaluation protocol?}
+
+The contribution is a controlled, reproducible comparison study rather than a new classifier:
+\begin{itemize}
+\item six configurations evaluated on identical folds with leakage-free pipelines;
+\item paired significance tests that correct for the overlap between training sets;
+\item an analysis of false positives and false negatives, including their relation to message length;
+\item public code, data checksum, fixed seeds and pinned library versions (\repourl).
+\end{itemize}
+
+\section{Related Work}
+\subsection{Text representation and feature engineering}
+Soysald\i\ \c{S}ahin et al.~\cite{sahin} evaluated 42 combinations of seven representations and six classical classifiers with 10-fold cross-validation; character 3-grams with LR performed best (98.55\% accuracy, 94.32\% spam F1). Ababneh and Bani Younes~\cite{ababneh} compared TF-IDF, static and contextual embeddings and an LSTM, and found that accuracy dropped for every method on unseen data. \c{S}enol et al.~\cite{senol} compared eight classifiers with Bag-of-Words, TF-IDF and Word2Vec, also covering feature selection, scaling, ensembles and resampling. Paul et al.~\cite{paul} studied cognitive-information features and transliterated messages.
+
+\subsection{Handling class imbalance}
+Lim and Singh~\cite{lim} investigated cost-sensitive techniques for imbalanced SMS spam data, which is closely related to class weighting. Abid et al.~\cite{abid} compared classical classifiers with TF-IDF and Bag-of-Words and considered over- and under-sampling. Hosseinpour and Shakibian~\cite{hosseinpour} combined TF-IDF, grammatical and complex-network features with under-sampling. Filali et al.~\cite{filali} used GAN-based augmentation in a cross-lingual setting. SMOTE~\cite{chawla}, which creates synthetic minority examples by interpolating between neighbours, is a standard general-purpose alternative.
+
+\subsection{Model families}
+Among classical and probabilistic approaches, Pudasaini et al.~\cite{pudasaini} applied a relevance vector machine, and Xia and Chen~\cite{xia} proposed a weighted-feature hidden Markov model. Among deep models, Abayomi-Alli et al.~\cite{abayomi} evaluated a BiLSTM on the UCI data and an indigenous data set, Altunay and Albayrak~\cite{altunay} proposed a hybrid CNN--GRU for Turkish and English messages, and Kalyani et al.~\cite{kalyani} studied recurrent network variants.
+
+\subsection{Robustness and surveys}
+Hammad et al.~\cite{hammad} combined TF-IDF, principal component analysis and a decision tree, and reported that accuracy fell from 99\% to 96.5\% under text obfuscation. Al Saidat et al.~\cite{alsaidat} surveyed natural language processing and machine learning methods for SMS spam detection.
+
+\subsection{Research gap}
+Previous work covers cost-sensitive learning, resampling, many representations and deep architectures. Results from different studies are hard to compare because data cleaning, representations and validation protocols differ. Among the studies reviewed here, we did not identify one that isolates the effect of class weighting versus SMOTE for LR and linear SVM using identical repeated folds, overlap-corrected significance tests and an error analysis. This study addresses that narrow gap.
+
+\section{Method}
+\subsection{Data}
+We use the SMS Spam Collection~\cite{uci,almeida}. The loader uses the default quote handling of \texttt{pandas}, which yields 5,572 records instead of the 5,574 lines of the source file because an unmatched quotation mark merges neighbouring lines. Removing 403 exact duplicates before any splitting leaves 5,169 messages: 4,516 ham (87.37\%) and 653 spam (12.63\%). Section~\ref{sec:sens} checks that the loading choice does not change the conclusions. Figure~\ref{fig:data} shows the imbalance and that spam messages are typically longer (mean 137.70 against 70.91 characters). Figure~\ref{fig:words} shows the most frequent words: spam is dominated by promotional terms such as \emph{free}, \emph{txt} and \emph{claim}, whereas ham is conversational. Both figures are descriptive only and were not used to build features.
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{fig1_dataset.pdf}
+\caption{(a) Number of messages per class and (b) message length per class after duplicate removal.}\label{fig:data}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{fig2_words.pdf}
+\caption{Fifteen most frequent words in (a) ham and (b) spam messages, with English stop words removed for this plot only.}\label{fig:words}\end{figure}
+
+\subsection{Representation and classifiers}
+Messages are represented with \texttt{TfidfVectorizer} of scikit-learn~\cite{sklearn} using its default settings: lower-casing, word unigrams of at least two characters, no stop-word removal or stemming, smoothed inverse document frequency and L2 normalisation. The classifiers are \texttt{LogisticRegression} (L2 penalty, $C=1$, L-BFGS solver, at most 1,000 iterations) and \texttt{LinearSVC} (squared hinge loss, L2 penalty, $C=1$). Each is trained in three ways:
+\begin{enumerate}
+\item \textbf{None:} no imbalance handling (baseline);
+\item \textbf{Weighted:} \texttt{class\_weight="balanced"}, which weights class $c$ by $n/(2n_c)$;
+\item \textbf{SMOTE:} \texttt{SMOTE} from imbalanced-learn~\cite{imblearn} with 5 neighbours, applied to the TF-IDF vectors of the training data until both classes have equal size.
+\end{enumerate}
+No hyperparameters were tuned, so no configuration is favoured by tuning.
+
+\subsection{Validation and leakage control}
+We use repeated stratified 5-fold cross-validation with five repetitions (25 test folds, seed 42), and every configuration sees the same folds. The vectoriser and SMOTE are steps of one pipeline, so both are fitted on training folds only; test folds are never resampled.
+
+\subsection{Metrics and statistical tests}
+We report accuracy, spam precision, spam recall, spam F1, macro-F1 and Average Precision (AP), the last computed from decision scores. Values are mean $\pm$ standard deviation (SD, population form) over the 25 folds. Differences in spam recall and F1 are tested with the corrected resampled $t$-test~\cite{nadeau}, which inflates the variance by the test-to-training ratio (here $1/4$) to account for overlapping training sets (24 degrees of freedom, two-sided, $\alpha=0.05$). Holm's correction~\cite{holm} is applied separately to two families: the \emph{primary} family (Weighted against None, four tests) and a \emph{secondary} family (SMOTE against None and against Weighted, eight tests), added to extend the original weighting study.
+
+For error analysis, each repetition gives one out-of-fold prediction per message. Error counts are averaged over the five repetitions. Messages are also grouped by length: 1--50, 51--100 and more than 100 characters.
+
+\section{Results}
+\subsection{Overall performance}
+Table~\ref{tab:results} and Figure~\ref{fig:metrics} give the main results. Without imbalance handling, SVM is already much better than LR at finding spam. Weighting and SMOTE raise recall and lower precision for both classifiers, with a far larger shift for LR. SVM with SMOTE has the highest mean accuracy, F1 and macro-F1, but its margin over weighted SVM is very small (0.07 F1 points) and not significant. LR with weighting has the highest recall, LR without handling the highest precision, and SVM without handling the highest AP.
+
+\begin{table}[H]\centering\small
+\caption{Performance in percent, mean $\pm$ SD over 25 test folds. Best mean per column in bold.}\label{tab:results}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lcccccc}\toprule
+Configuration & Accuracy & Precision & Recall & F1 & Macro-F1 & AP\\\midrule
+LR None & $96.72\pm0.43$ & $\mathbf{98.81}\pm1.01$ & $74.98\pm3.48$ & $85.21\pm2.21$ & $91.68\pm1.23$ & $96.58\pm0.96$\\
+LR Weighted & $97.88\pm0.42$ & $90.19\pm2.14$ & $\mathbf{93.38}\pm2.03$ & $91.74\pm1.63$ & $95.26\pm0.94$ & $96.70\pm0.96$\\
+LR SMOTE & $98.03\pm0.37$ & $92.16\pm1.74$ & $92.25\pm2.28$ & $92.19\pm1.52$ & $95.53\pm0.86$ & $96.81\pm0.92$\\
+SVM None & $98.48\pm0.34$ & $97.92\pm1.50$ & $89.92\pm2.37$ & $93.73\pm1.46$ & $96.43\pm0.83$ & $\mathbf{97.64}\pm0.86$\\
+SVM Weighted & $98.53\pm0.32$ & $96.12\pm1.60$ & $92.13\pm1.78$ & $94.07\pm1.31$ & $96.62\pm0.75$ & $97.55\pm0.90$\\
+SVM SMOTE & $\mathbf{98.56}\pm0.34$ & $96.79\pm1.60$ & $91.67\pm1.93$ & $\mathbf{94.14}\pm1.39$ & $\mathbf{96.66}\pm0.79$ & $97.59\pm0.88$\\\bottomrule
+\end{tabular}\end{table}
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{fig3_metrics.pdf}
+\caption{Spam precision, recall and F1 (mean $\pm$ SD). Hollow markers are LR, filled markers are SVM. The vertical axis starts near 70\%.}\label{fig:metrics}\end{figure}
+
+\subsection{Statistical significance}
+Table~\ref{tab:tests} shows that weighting significantly improves recall for both classifiers and F1 for LR only. Relative to no handling, SMOTE significantly improves recall and F1 for LR but neither for SVM. No difference between SMOTE and weighting is significant after correction; this means no difference was detected, not that the two are equivalent.
+
+\begin{table}[H]\centering\small
+\caption{Corrected resampled $t$-tests. Differences are in percentage points (first method minus second).}\label{tab:tests}
+\begin{tabular}{llrrrr}\toprule
+Comparison & Metric & Difference & $t$ & Raw $p$ & Holm $p$\\\midrule
+\multicolumn{6}{l}{\emph{Primary family}}\\
+LR Weighted -- None & Recall & 18.40 & 11.00 & $7.4\times10^{-11}$ & $\mathbf{3.0\times10^{-10}}$\\
+SVM Weighted -- None & Recall & 2.20 & 2.59 & 0.016 & \textbf{0.032}\\
+LR Weighted -- None & F1 & 6.53 & 4.91 & $5.3\times10^{-5}$ & $\mathbf{1.6\times10^{-4}}$\\
+SVM Weighted -- None & F1 & 0.34 & 0.65 & 0.525 & 0.525\\\midrule
+\multicolumn{6}{l}{\emph{Secondary family}}\\
+LR SMOTE -- None & Recall & 17.27 & 10.85 & $9.7\times10^{-11}$ & $\mathbf{7.8\times10^{-10}}$\\
+SVM SMOTE -- None & Recall & 1.74 & 2.37 & 0.026 & 0.158\\
+LR SMOTE -- None & F1 & 6.98 & 5.90 & $4.4\times10^{-6}$ & $\mathbf{3.1\times10^{-5}}$\\
+SVM SMOTE -- None & F1 & 0.41 & 1.01 & 0.324 & 0.785\\
+LR SMOTE -- Weighted & Recall & $-1.13$ & $-2.24$ & 0.035 & 0.175\\
+SVM SMOTE -- Weighted & Recall & $-0.46$ & $-1.58$ & 0.128 & 0.512\\
+LR SMOTE -- Weighted & F1 & 0.45 & 1.15 & 0.262 & 0.785\\
+SVM SMOTE -- Weighted & F1 & 0.07 & 0.26 & 0.794 & 0.794\\\bottomrule
+\end{tabular}\end{table}
+
+\subsection{Error analysis}
+Figure~\ref{fig:cm} and Table~\ref{tab:errors} show the exchange between the two error types. Weighting cuts LR's missed spam from 163.4 to 43.2 but raises false alarms from 6.0 to 66.6. For SVM the same change removes 14.4 missed spam messages and adds 11.8 false alarms. SMOTE sits between the baseline and weighting for both classifiers.
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{fig4_confusion.pdf}
+\caption{Confusion matrices, averaged over five repetitions. Colour shows the share of each actual class.}\label{fig:cm}\end{figure}
+
+\begin{table}[H]\centering\small
+\caption{Errors across five repetitions. ``Unique'' counts messages wrong in at least one repetition.}\label{tab:errors}
+\begin{tabular}{lrrrr}\toprule
+Configuration & Avg.\ FN & Avg.\ FP & Unique spam missed & Unique ham flagged\\\midrule
+LR None & 163.4 & 6.0 & 189 & 8\\
+LR Weighted & 43.2 & 66.6 & 50 & 81\\
+LR SMOTE & 50.6 & 51.4 & 60 & 67\\
+SVM None & 65.8 & 12.6 & 86 & 20\\
+SVM Weighted & 51.4 & 24.4 & 67 & 39\\
+SVM SMOTE & 54.4 & 20.0 & 73 & 33\\\bottomrule
+\end{tabular}\end{table}
+
+Figure~\ref{fig:length} breaks errors down by message length. The false negative rate is lowest for long messages in every configuration, and falls steadily with length in all except SVM with SMOTE, where short and medium messages are almost equal (21.0\% and 21.1\%); for unweighted LR it is 64.0\% on short, 50.9\% on medium and 21.3\% on long messages. The short group contains only 20 spam messages (against 2,158 ham), so its rates are unstable. Weighting raises false positives most for short messages (LR: 0.17\% to 2.00\%).
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{fig5_length.pdf}
+\caption{(a) Overall error, (b) false negative and (c) false positive rates by message length. Dashed lines are LR, solid lines are SVM. Vertical scales differ.}\label{fig:length}\end{figure}
+
+Across the four None and Weighted configurations, 231 messages (161 spam, 70 ham) were wrong in at least three of five repetitions for at least one configuration. In a manual reading of a sample, the hard spam messages included premium-rate services, competitions, adult content and service-style notices, many with phone numbers or short codes; some are written like personal messages. Hard ham messages were often short (45 of the 70 have at most 50 characters) and several use words such as \emph{call} or \emph{free} that also occur in spam. These observations are qualitative.
+
+\subsection{Sensitivity to data loading}\label{sec:sens}
+Repeating the experiment with all 5,574 lines (5,171 unique messages) changes the mean spam F1 of each configuration by at most 0.2 points. The same tests remain significant and non-significant as in Table~\ref{tab:tests}.
+
+\section{Discussion}
+The results answer the research question as follows. For LR, imbalance handling matters: the unweighted model is very conservative and misses about a quarter of spam, and either remedy greatly improves recall and F1. For linear SVM, the baseline is already strong, and the remedies give a small recall gain at the price of more false alarms, without a detectable F1 gain.
+
+AP changes by less than 0.25 points within each classifier. This suggests that, on this data, weighting and SMOTE mainly move the operating point between precision and recall rather than improve how messages are ranked. We did not test decision-threshold tuning, which could be a simpler way to obtain the same trade-off.
+
+The preferred setup depends on the application. If a lost legitimate message is costly, an unweighted model is safer. If missed spam is costlier, weighted LR gives the highest recall, while weighted or SMOTE SVM offers a better balance. Weighting is simpler than SMOTE, adds no synthetic data and, here, performed comparably.
+
+\subsection{Limitations}
+\begin{itemize}
+\item One English data set collected around 2011 is used; results may not transfer to current, multilingual or obfuscated spam.
+\item Only exact duplicates are removed. Near-duplicate spam templates can appear in both training and test folds, which may make the scores optimistic.
+\item Only TF-IDF unigrams, two linear classifiers and default hyperparameters are studied.
+\item Cross-validation folds are dependent; the corrected test reduces but does not remove this problem.
+\item The SMOTE comparison was added after the weighting results were known and should be read as secondary.
+\end{itemize}
+
+\section{Conclusion}
+On the SMS Spam Collection, balanced class weighting significantly improves spam recall for LR (by 18.40 points) and linear SVM (by 2.20 points), and significantly improves F1 only for LR. SMOTE behaves similarly, with no detected difference from weighting. Imbalance handling is therefore not automatically beneficial: its value depends on the classifier and on the cost of each error type. Future work should test character n-grams, threshold tuning, near-duplicate grouping and independent, recent data sets.
+
+\section*{Code and data availability}
+Code, results and instructions: \repourl. Data: SMS Spam Collection~\cite{uci}.
+
+\begin{thebibliography}{99}\small
+\bibitem{sahin} M. Soysald\i\ \c{S}ahin, D. \"O. \c{S}ahin, and A. F. Salah, ``Revisiting SMS spam detection: The impact of feature representation on classical machine learning models,'' \emph{Electronics}, 15(4):894, 2026.
+\bibitem{ababneh} A. Ababneh and M. Bani Younes, ``ML-based SMS messaging spam detection: Impacts of text feature extraction techniques,'' \emph{Journal of Cybersecurity and Privacy}, 6(4):125, 2026.
+\bibitem{senol} T. \c{S}enol, H. Takc\i, and A. \c{S}eker, ``SMS spam detection via a systematic machine learning pipeline: Feature engineering, hyperparameter optimizing, scaling, and ensemble learning,'' \emph{Journal of Engineering Research}, 2026. doi:10.1016/j.jer.2026.05.020.
+\bibitem{paul} P. Paul, S. Sarkar, and G. Manju, ``Cognitive information-based SMS spam detection and filtering of transliterated messages,'' \emph{International Journal of Public Sector Performance Management}, 14(2):245--261, 2024.
+\bibitem{lim} L. P. Lim and M. M. Singh, ``Resolving the imbalance issue in short messaging service spam dataset using cost-sensitive techniques,'' \emph{Journal of Information Security and Applications}, 54:102558, 2020.
+\bibitem{abid} M. A. Abid, S. Ullah, M. A. Siddique, M. F. Mushtaq, W. Aljedaani, and F. Rustam, ``Spam SMS filtering based on text features and supervised machine learning techniques,'' \emph{Multimedia Tools and Applications}, 81:39853--39871, 2022.
+\bibitem{hosseinpour} S. Hosseinpour and H. Shakibian, ``Complex-network based model for SMS spam filtering,'' \emph{Computer Networks}, 255:110892, 2024.
+\bibitem{filali} A. Filali, M. Shorfuzzaman, E. A. Abdellaoui Alaoui, M. Merras, M. Es-Sabry, A. Berrajaa, R. Alroobaea, and A. Yousef, ``Cross-lingual SMS spam detection using GAN-based augmentation for imbalanced datasets,'' \emph{Scientific Reports}, 16:7128, 2026.
+\bibitem{chawla} N. V. Chawla, K. W. Bowyer, L. O. Hall, and W. P. Kegelmeyer, ``SMOTE: Synthetic minority over-sampling technique,'' \emph{Journal of Artificial Intelligence Research}, 16:321--357, 2002.
+\bibitem{pudasaini} S. Pudasaini, A. Shakya, S. P. Pandey, P. Paudel, S. Ghimire, and P. Ale, ``SMS spam detection using relevance vector machine,'' \emph{Procedia Computer Science}, 230:337--346, 2023.
+\bibitem{xia} T. Xia and X. Chen, ``A weighted feature enhanced hidden Markov model for spam SMS filtering,'' \emph{Neurocomputing}, 444:48--58, 2021.
+\bibitem{abayomi} O. Abayomi-Alli, S. Misra, and A. Abayomi-Alli, ``A deep learning method for automatic SMS spam classification: Performance of learning algorithms on indigenous dataset,'' \emph{Concurrency and Computation: Practice and Experience}, 34(17):e6989, 2022.
+\bibitem{altunay} H. C. Altunay and Z. Albayrak, ``SMS spam detection system based on deep learning architectures for Turkish and English messages,'' \emph{Applied Sciences}, 14(24):11804, 2024.
+\bibitem{kalyani} V. V. Kalyani, M. V. R. Sundari, S. Neelima, P. S. S. Prasad, P. P. Mohan, and A. Lakshmanarao, ``SMS spam detection using NLP and deep learning recurrent neural network variants,'' in \emph{International Conference on Cognitive Robotics and Intelligent Systems}, 2024.
+\bibitem{hammad} B. T. Hammad, I. T. Ahmed, M. A. Hafez, and B. W. N. Voon, ``A secure lightweight SMS spam detection framework with robustness to text obfuscation attacks,'' \emph{Computers}, 15(7):451, 2026.
+\bibitem{alsaidat} M. R. Al Saidat, S. Y. Yerima, and K. Shaalan, ``Advancements of SMS spam detection: A comprehensive survey of NLP and ML techniques,'' \emph{Procedia Computer Science}, 244:248--259, 2024.
+\bibitem{uci} T. A. Almeida and J. M. G\'omez Hidalgo, ``SMS Spam Collection'' [data set], UCI Machine Learning Repository, 2011. doi:10.24432/C5CC84.
+\bibitem{almeida} T. A. Almeida, J. M. G\'omez Hidalgo, and A. Yamakami, ``Contributions to the study of SMS spam filtering: New collection and results,'' in \emph{Proc. 11th ACM Symposium on Document Engineering}, pp. 259--262, 2011.
+\bibitem{sklearn} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \emph{Journal of Machine Learning Research}, 12:2825--2830, 2011.
+\bibitem{imblearn} G. Lema\^itre, F. Nogueira, and C. K. Aridas, ``Imbalanced-learn: A Python toolbox to tackle the curse of imbalanced datasets in machine learning,'' \emph{Journal of Machine Learning Research}, 18(17):1--5, 2017.
+\bibitem{nadeau} C. Nadeau and Y. Bengio, ``Inference for the generalization error,'' \emph{Machine Learning}, 52:239--281, 2003.
+\bibitem{holm} S. Holm, ``A simple sequentially rejective multiple test procedure,'' \emph{Scandinavian Journal of Statistics}, 6(2):65--70, 1979.
+\end{thebibliography}
+\end{document}

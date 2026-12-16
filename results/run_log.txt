@@ -1,0 +1,76 @@
+python 3.13.18 | sklearn 1.9.1 | imblearn 0.14.2 | numpy 2.5.3 | pandas 3.0.5 | scipy 1.18.1 | matplotlib 3.11.2
+data sha256 7d039a24a6083ed9ef0f806ebad56bbb976e3aeb8de05669173bfdc4996c239d
+
+=== main loader: 5572 rows, 5169 unique, {'ham': np.int64(4516), 'spam': np.int64(653)}
+                  accuracy     precision        recall            f1      macro_f1            ap
+config                                                                                          
+LR None       96.72 ± 0.43  98.81 ± 1.01  74.98 ± 3.48  85.21 ± 2.21  91.68 ± 1.23  96.58 ± 0.96
+LR Weighted   97.88 ± 0.42  90.19 ± 2.14  93.38 ± 2.03  91.74 ± 1.63  95.26 ± 0.94  96.70 ± 0.96
+LR SMOTE      98.03 ± 0.37  92.16 ± 1.74  92.25 ± 2.28  92.19 ± 1.52  95.53 ± 0.86  96.81 ± 0.92
+SVM None      98.48 ± 0.34  97.92 ± 1.50  89.92 ± 2.37  93.73 ± 1.46  96.43 ± 0.83  97.64 ± 0.86
+SVM Weighted  98.53 ± 0.32  96.12 ± 1.60  92.13 ± 1.78  94.07 ± 1.31  96.62 ± 0.75  97.55 ± 0.90
+SVM SMOTE     98.56 ± 0.34  96.79 ± 1.60  91.67 ± 1.93  94.14 ± 1.39  96.66 ± 0.79  97.59 ± 0.88
+   family classifier       comparison metric      diff         t        p_raw       p_holm
+  primary         LR  Weighted - None recall  0.184016 11.001320 7.386068e-11 2.954427e-10
+  primary        SVM  Weighted - None recall  0.022041  2.589772 1.607146e-02 3.214292e-02
+  primary         LR  Weighted - None     f1  0.065293  4.906249 5.272576e-05 1.581773e-04
+  primary        SVM  Weighted - None     f1  0.003393  0.645747 5.245701e-01 5.245701e-01
+secondary         LR     SMOTE - None recall  0.172691 10.852714 9.712750e-11 7.770200e-10
+secondary        SVM     SMOTE - None recall  0.017445  2.366550 2.636654e-02 1.581993e-01
+secondary         LR     SMOTE - None     f1  0.069764  5.896811 4.393790e-06 3.075653e-05
+secondary        SVM     SMOTE - None     f1  0.004132  1.007466 3.237610e-01 7.849931e-01
+secondary         LR SMOTE - Weighted recall -0.011326 -2.235313 3.496374e-02 1.748187e-01
+secondary        SVM SMOTE - Weighted recall -0.004597 -1.576463 1.280105e-01 5.120419e-01
+secondary         LR SMOTE - Weighted     f1  0.004471  1.149530 2.616644e-01 7.849931e-01
+secondary        SVM SMOTE - Weighted     f1  0.000739  0.263490 7.944219e-01 7.944219e-01
+      config  avg_fn  avg_fp  unique_spam_missed  unique_ham_flagged  avg_tn  avg_tp
+     LR None   163.4     6.0                 189                   8  4510.0   489.6
+ LR Weighted    43.2    66.6                  50                  81  4449.4   609.8
+    LR SMOTE    50.6    51.4                  60                  67  4464.6   602.4
+    SVM None    65.8    12.6                  86                  20  4503.4   587.2
+SVM Weighted    51.4    24.4                  67                  39  4491.6   601.6
+   SVM SMOTE    54.4    20.0                  73                  33  4496.0   598.6
+      config          length  n_ham  n_spam  error_rate       fnr      fpr
+     LR None    Short (1-50)   2158      20    0.752984 64.000000 0.166821
+     LR None Medium (51-100)   1363      53    1.949153 50.943396 0.044021
+     LR None     Long (101+)    995     580    7.961905 21.310345 0.180905
+ LR Weighted    Short (1-50)   2158      20    2.176309 21.000000 2.001854
+ LR Weighted Medium (51-100)   1363      53    1.370056 15.471698 0.821717
+ LR Weighted     Long (101+)    995     580    2.730159  5.310345 1.226131
+    LR SMOTE    Short (1-50)   2158      20    1.873278 27.000000 1.640408
+    LR SMOTE Medium (51-100)   1363      53    1.285311 19.245283 0.586941
+    LR SMOTE     Long (101+)    995     580    2.730159  6.034483 0.804020
+    SVM None    Short (1-50)   2158      20    0.624426 29.000000 0.361446
+    SVM None Medium (51-100)   1363      53    1.059322 24.528302 0.146735
+    SVM None     Long (101+)    995     580    3.161905  8.103448 0.281407
+SVM Weighted    Short (1-50)   2158      20    0.872360 22.000000 0.676552
+SVM Weighted Medium (51-100)   1363      53    1.059322 20.377358 0.308144
+SVM Weighted     Long (101+)    995     580    2.653968  6.241379 0.562814
+   SVM SMOTE    Short (1-50)   2158      20    0.734619 21.000000 0.546803
+   SVM SMOTE Medium (51-100)   1363      53    1.002825 21.132075 0.220103
+   SVM SMOTE     Long (101+)    995     580    2.806349  6.724138 0.522613
+messages misclassified in >=3 of 5 repeats (4 original configs): 231 {'spam': np.int64(161), 'ham': np.int64(70)}
+{'ham': 70.91, 'spam': 137.7}
+
+=== strict loader: 5574 rows, 5171 unique, {'ham': np.int64(4518), 'spam': np.int64(653)}
+                  accuracy     precision        recall            f1      macro_f1            ap
+config                                                                                          
+LR None       96.71 ± 0.33  98.66 ± 1.06  74.97 ± 2.88  85.16 ± 1.74  91.65 ± 0.96  96.63 ± 1.02
+LR Weighted   97.89 ± 0.46  90.27 ± 2.22  93.38 ± 1.98  91.79 ± 1.75  95.29 ± 1.01  96.75 ± 1.04
+LR SMOTE      98.03 ± 0.38  92.34 ± 2.15  92.10 ± 1.98  92.20 ± 1.49  95.54 ± 0.86  96.84 ± 0.98
+SVM None      98.50 ± 0.31  98.01 ± 1.15  89.98 ± 2.24  93.81 ± 1.34  96.48 ± 0.76  97.70 ± 0.91
+SVM Weighted  98.58 ± 0.36  96.29 ± 1.74  92.31 ± 1.98  94.24 ± 1.48  96.71 ± 0.84  97.59 ± 0.94
+SVM SMOTE     98.60 ± 0.35  96.91 ± 1.40  91.85 ± 2.09  94.30 ± 1.44  96.75 ± 0.82  97.63 ± 0.93
+   family classifier       comparison metric      diff         t        p_raw       p_holm
+  primary         LR  Weighted - None recall  0.184096 12.618807 4.382942e-12 1.753177e-11
+  primary        SVM  Weighted - None recall  0.023274  2.872228 8.389493e-03 1.677899e-02
+  primary         LR  Weighted - None     f1  0.066252  5.358225 1.682469e-05 5.047406e-05
+  primary        SVM  Weighted - None     f1  0.004335  0.737735 4.678278e-01 4.678278e-01
+secondary         LR     SMOTE - None recall  0.171230 14.294106 3.086457e-13 2.469165e-12
+secondary        SVM     SMOTE - None recall  0.018685  2.769885 1.064716e-02 6.388297e-02
+secondary         LR     SMOTE - None     f1  0.070380  6.680357 6.557689e-07 4.590382e-06
+secondary        SVM     SMOTE - None     f1  0.004914  1.115851 2.755344e-01 1.000000e+00
+secondary         LR SMOTE - Weighted recall -0.012867 -2.431246 2.288512e-02 1.144256e-01
+secondary        SVM SMOTE - Weighted recall -0.004590 -1.070876 2.948768e-01 1.000000e+00
+secondary         LR SMOTE - Weighted     f1  0.004128  0.934487 3.593605e-01 1.000000e+00
+secondary        SVM SMOTE - Weighted     f1  0.000579  0.179597 8.589768e-01 1.000000e+00
